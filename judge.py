@@ -1,5 +1,3 @@
-# judge.py
-
 import re
 from dataclasses import dataclass, asdict
 from vllm import LLM, SamplingParams
@@ -20,42 +18,33 @@ def load_model():
     return tok, llm
 
 
-# ── Prompt builder with length guard ─────────────────────────────────────────
-
-# tokens reserved for system prompt + user template overhead + output
-_OVERHEAD = 512  # conservative estimate for system+template tokens
+_OVERHEAD = 512
 
 
 def _max_doc_tokens() -> int:
-    return (
-        config.MAX_MODEL_LEN
-        - _OVERHEAD
-        - config.THINKING_BUDGET
-        - config.MAX_ANSWER_TOKENS
-    )
+    return config.MAX_MODEL_LEN - _OVERHEAD - config.MAX_ANSWER_TOKENS
 
 
 def build_judge_prompt(tok, document: str) -> str:
-    # Truncate document if it would overflow the context
     max_doc_tok = _max_doc_tokens()
-    token_ids = tok.encode(document, add_special_tokens=False)
-    if len(token_ids) > max_doc_tok:
-        token_ids = token_ids[:max_doc_tok]
-        document = tok.decode(token_ids, skip_special_tokens=True)
+    ids = tok.encode(document, add_special_tokens=False)
+    truncated = len(ids) > max_doc_tok
+    if truncated:
+        document = tok.decode(ids[:max_doc_tok], skip_special_tokens=True)
 
     messages = [
         {"role": "system", "content": prompts.JUDGE_SYSTEM},
         {"role": "user", "content": prompts.JUDGE_USER.format(document=document)},
     ]
-    return tok.apply_chat_template(
+    prompt = tok.apply_chat_template(
         messages,
         add_generation_prompt=True,
         tokenize=False,
-        enable_thinking=True,
+        enable_thinking=False,  # thinking OFF
     )
+    prompt += "<think></think>\n"  # hard-close think block
+    return prompt, truncated
 
-
-# ── Output parsing ────────────────────────────────────────────────────────────
 
 VALID = {"low", "medium", "high"}
 
@@ -63,28 +52,24 @@ VALID = {"low", "medium", "high"}
 @dataclass
 class JudgeResult:
     clarity: str = "unknown"
+    clarity_reason: str = ""
     coherence: str = "unknown"
+    coherence_reason: str = ""
     grammar: str = "unknown"
+    grammar_reason: str = ""
     depth: str = "unknown"
+    depth_reason: str = ""
     usefulness: str = "unknown"
+    usefulness_reason: str = ""
     overall: str = "unknown"
     main_topic: str = "unknown"
     doc_type: str = "unknown"
-    thinking: str = ""
+    truncated: bool = False
     answer: str = ""
-    truncated: bool = False  # flag so you know which rows were cut
 
 
-def _split_think(raw: str) -> tuple[str, str]:
-    m = re.match(r"<think>(.*?)</think>\s*(.*)", raw, re.DOTALL)
-    if m:
-        return m.group(1).strip(), m.group(2).strip()
-    m2 = re.match(r"<think>(.*)", raw, re.DOTALL)
-    return (m2.group(1).strip() if m2 else raw.strip()), ""
-
-
-def _parse(answer: str) -> dict:
-    patterns = {
+def _parse(text: str) -> dict:
+    rating_pats = {
         "clarity": r"^Clarity\s*:\s*(\w+)",
         "coherence": r"^Coherence\s*:\s*(\w+)",
         "grammar": r"^Grammar\s*:\s*(\w+)",
@@ -94,34 +79,43 @@ def _parse(answer: str) -> dict:
         "main_topic": r"^Main topic\s*:\s*(.+)",
         "doc_type": r"^Document type\s*:\s*(.+)",
     }
+    reason_pats = {
+        f"{k}_reason": rf"^(?:{k.capitalize()}[^\n]*\n)?Explanation\s*:\s*(.+)"
+        for k in ["clarity", "coherence", "grammar", "depth", "usefulness"]
+    }
+
     out = {}
-    for key, pat in patterns.items():
-        m = re.search(pat, answer, re.IGNORECASE | re.MULTILINE)
+    for key, pat in {**rating_pats, **reason_pats}.items():
+        m = re.search(pat, text, re.IGNORECASE | re.MULTILINE)
         if m:
-            val = m.group(1).strip().lower()
-            out[key] = (
-                val
-                if (key in ("main_topic", "doc_type") or val in VALID)
-                else "unknown"
-            )
+            val = m.group(1).strip()
+            if key not in ("main_topic", "doc_type") and not key.endswith("_reason"):
+                val = val.lower()
+                val = val if val in VALID else "unknown"
+            out[key] = val
     return out
 
 
 def parse_output(raw: str, truncated: bool = False) -> JudgeResult:
-    thinking, answer = _split_think(raw)
-    parsed = _parse(answer)
+    # strip any leaked think block just in case
+    text = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()
+    parsed = _parse(text)
     return JudgeResult(
-        thinking=thinking,
-        answer=answer,
+        answer=text,
         truncated=truncated,
         **{
-            k: parsed.get(k, "unknown")
+            k: parsed.get(k, "" if k.endswith("_reason") else "unknown")
             for k in [
                 "clarity",
+                "clarity_reason",
                 "coherence",
+                "coherence_reason",
                 "grammar",
+                "grammar_reason",
                 "depth",
+                "depth_reason",
                 "usefulness",
+                "usefulness_reason",
                 "overall",
                 "main_topic",
                 "doc_type",
@@ -129,8 +123,6 @@ def parse_output(raw: str, truncated: bool = False) -> JudgeResult:
         },
     )
 
-
-# ── Batched judge ─────────────────────────────────────────────────────────────
 
 _SAMPLING = None
 
@@ -142,26 +134,22 @@ def get_sampling_params():
             n=1,
             temperature=config.TEMPERATURE,
             top_p=config.TOP_P,
-            max_tokens=config.THINKING_BUDGET + config.MAX_ANSWER_TOKENS,
+            max_tokens=config.MAX_ANSWER_TOKENS,  # no THINKING_BUDGET needed
         )
     return _SAMPLING
 
 
 def judge_batch(tok, llm, documents: list[str]) -> list[JudgeResult]:
-    max_doc_tok = _max_doc_tokens()
-    truncated = []
     prompts_built = []
+    truncation_flags = []
 
     for doc in documents:
-        ids = tok.encode(doc, add_special_tokens=False)
-        was_truncated = len(ids) > max_doc_tok
-        truncated.append(was_truncated)
-        if was_truncated:
-            doc = tok.decode(ids[:max_doc_tok], skip_special_tokens=True)
-        prompts_built.append(build_judge_prompt(tok, doc))
+        prompt, truncated = build_judge_prompt(tok, doc)
+        prompts_built.append(prompt)
+        truncation_flags.append(truncated)
 
     outputs = llm.generate(prompts_built, get_sampling_params())
     return [
         parse_output(out.outputs[0].text, trunc)
-        for out, trunc in zip(outputs, truncated)
+        for out, trunc in zip(outputs, truncation_flags)
     ]

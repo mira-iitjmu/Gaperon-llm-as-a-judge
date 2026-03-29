@@ -3,9 +3,8 @@ import torch
 MODEL_ID = "RedHatAI/sarvam-30b-FP8-dynamic"
 GPU_MEMORY_UTILIZATION = 0.85
 MAX_MODEL_LEN = 4096
-THINKING_BUDGET = 512
-MAX_ANSWER_TOKENS = 256
-TEMPERATURE = 0.3
+MAX_ANSWER_TOKENS = 1024
+TEMPERATURE = 0.7
 TOP_P = 0.9
 BATCH_SIZE = 400  # prompts per llm.generate() call
 SAVE_EVERY = 100  # write results to disk every N samples
