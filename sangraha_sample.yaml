@@ -1,0 +1,12 @@
+name: sangraha-sample-download
+
+file_sync: |
+    pyproject.toml
+    download-sangraha-sample.py
+
+setup: |
+    pip install uv --quiet
+    uv sync
+
+run: |
+    uv run download-sangraha-sample.py --n 100000 --max-shard-size 10000 --max-scan 600000 --output ./samples/sangraha_samples.jsonl

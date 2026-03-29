@@ -1,0 +1,18 @@
+name: gaperon-tagging
+
+workdir: .
+
+file_sync: |
+    pyproject.toml
+
+    prompts.py
+    judge.py
+    config.py
+    main.py
+
+setup: |
+    pip install uv --quiet
+    uv sync
+
+run: |
+    CUDA_VISIBLE_DEVICES=0,1,2,3 uv run main.py --input-dir ./samples/ --output-dir ./tagged/ --text-field text
