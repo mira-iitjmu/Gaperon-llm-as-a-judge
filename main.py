@@ -80,7 +80,7 @@ def process_file(
         results = judge_batch(tok, llm, batch_docs)
         for row_, idx_, result in zip(batch_rows, batch_idxs, results):
             d = asdict(result)
-            thinking = d.pop("thinking")
+            thinking = d.pop("thinking", "")
             row_.update({"_idx": idx_, "judge": d, "thinking": thinking})
             pending.append(row_)
 
@@ -98,7 +98,7 @@ def process_file(
         results = judge_batch(tok, llm, batch_docs)
         for row_, idx_, result in zip(batch_rows, batch_idxs, results):
             d = asdict(result)
-            thinking = d.pop("thinking")
+            thinking = d.pop("thinking", "")
             row_.update({"_idx": idx_, "judge": d, "thinking": thinking})
             pending.append(row_)
 
