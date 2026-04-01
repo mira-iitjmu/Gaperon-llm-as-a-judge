@@ -9,15 +9,15 @@ from tqdm import tqdm
 # Default configuration
 DEFAULT_N = 1000
 DEFAULT_MAX_SCAN = 50_000
-DEFAULT_LANGUAGES = ["english", "hindi", "tamil"]
+DEFAULT_LANGUAGES = ["hindi", "english", "tamil"]
 DEFAULT_OUTPUT = Path("sangraha_samples/sangraha_verified_sample.jsonl")
 DEFAULT_SEED = 100
 DEFAULT_MAX_SHARD_SIZE = 0  # 0 = no sharding
 
 LANGUAGE_CODES = {
-    "english": "eng",
     "hindi": "hin",
     "tamil": "tam",
+    "english": "eng",
 }
 
 

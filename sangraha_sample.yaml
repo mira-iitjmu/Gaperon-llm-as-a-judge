@@ -9,4 +9,4 @@ setup: |
     uv sync
 
 run: |
-    uv run download-sangraha-sample.py --n 100000 --max-shard-size 10000 --max-scan 600000 --output ./samples/sangraha_samples.jsonl
+    uv run download-sangraha-sample.py --n 250000 --max-shard-size 10000 --max-scan 1000000 --output ./samples/sangraha.jsonl --language tamil --overwrite

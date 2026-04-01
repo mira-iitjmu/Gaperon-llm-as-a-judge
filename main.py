@@ -46,12 +46,18 @@ def already_done(output_path: Path) -> set:
 def process_file(
     tok,
     llm,
-    input_path: Path,
-    output_path: Path,
-    text_field: str,
-    batch_size: int,
-    save_every: int,
+    input_path,
+    output_path,
+    text_field,
+    batch_size,
+    save_every,
+    language=None,
+    overwrite=False,  # ← add these
 ):
+    # If overwriting, delete existing output so already_done() returns empty
+    if overwrite and output_path.exists():
+        output_path.unlink()
+
     total = count_lines(input_path)
     done = already_done(output_path)
     print(f"\n  {input_path.name}: {total} samples, {len(done)} already done")
@@ -62,6 +68,10 @@ def process_file(
 
     for idx, row in enumerate(iter_jsonl(input_path)):
         if idx in done:
+            continue
+
+        # ← add this filter block
+        if language is not None and row.get("language") != language:
             continue
 
         doc = row.get(text_field, "").strip()
@@ -120,6 +130,14 @@ def main():
     )
     parser.add_argument("--batch-size", type=int, default=config.BATCH_SIZE)
     parser.add_argument("--save-every", type=int, default=config.SAVE_EVERY)
+    parser.add_argument(
+        "--language", default=None, help="Filter by language field value"
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Overwrite output files instead of resuming",
+    )
     args = parser.parse_args()
 
     input_dir = Path(args.input_dir)
@@ -145,6 +163,8 @@ def main():
             args.text_field,
             args.batch_size,
             args.save_every,
+            args.language,
+            args.overwrite,
         )
 
     print(f"\nAll done. Outputs in {output_dir}")

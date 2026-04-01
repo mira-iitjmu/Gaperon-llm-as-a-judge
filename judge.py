@@ -18,11 +18,8 @@ def load_model():
     return tok, llm
 
 
-_OVERHEAD = 512
-
-
 def _max_doc_tokens() -> int:
-    return config.MAX_MODEL_LEN - _OVERHEAD - config.MAX_ANSWER_TOKENS
+    return config.MAX_DOC_TOKENS
 
 
 def build_judge_prompt(tok, document: str) -> tuple[str, bool]:

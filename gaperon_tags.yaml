@@ -15,4 +15,4 @@ setup: |
     uv sync
 
 run: |
-    CUDA_VISIBLE_DEVICES=0,1,2,3 uv run main.py --input-dir ./samples/ --output-dir ./tagged/ --text-field text
+    CUDA_VISIBLE_DEVICES=0,1,2,3 uv run main.py --input-dir ./samples/ --output-dir ./tagged/ --text-field text --language tamil --overwrite
