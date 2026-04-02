@@ -16,7 +16,7 @@ from pathlib import Path
 
 import yaml
 
-
+DEFAULT_DEST = "pi"
 # ── helpers ───────────────────────────────────────────────────────────────────
 
 
@@ -144,13 +144,14 @@ def main():
 
     env_file = Path(args.env_file)
     if not env_file.is_absolute():
-        env_file = yaml_path.parent / env_file
+        # env_file = yaml_path.parent / env_file
+        env_file = Path.cwd() / env_file
 
     with open(yaml_path) as f:
         config = yaml.safe_load(f)
 
     file_sync = parse_file_sync(config.pop("file_sync", None))
-    dest = args.dest or "pi"
+    dest = args.dest or DEFAULT_DEST
 
     inject_envs(config, env_file)
 
@@ -159,7 +160,8 @@ def main():
 
     tmp_dir = None
     if file_sync:
-        tmp_dir = stage_files(file_sync, yaml_path.parent, dest)
+        # tmp_dir = stage_files(file_sync, yaml_path.parent, dest)
+        tmp_dir = stage_files(file_sync, Path.cwd(), dest)
         config["workdir"] = str(tmp_dir)
         print(f"[info] files will land at ~/sky_workdir/{dest}/")
         if original_setup:

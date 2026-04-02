@@ -1,0 +1,14 @@
+name: model-download
+
+file_sync: |
+    manifest/models.csv
+    download_models.py
+
+    pyproject.toml
+
+setup: |
+    pip install uv --quiet
+    uv sync
+
+run: |
+    uv run download_models.py --manifest models.csv

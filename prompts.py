@@ -20,7 +20,7 @@ The extract:
 
 After examining the extract:
 - Briefly justify your ratings across all five factors in up to 100 words in english in a single lines using the format: "Explanation: <justification>"
-- Continue with individual factor ratings in english using the format:
+- Continue with individual factor ratings in english using the format [ONLY REPLY IN low, medium, high AND NOTHING ELSE]:
 Clarity: <low|medium|high>
 Coherence: <low|medium|high>
 Grammar: <low|medium|high>

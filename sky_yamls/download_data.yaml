@@ -1,0 +1,14 @@
+name: model-download
+
+file_sync: |
+    manifest/data.csv
+    download_data.py
+
+    pyproject.toml
+
+setup: |
+    pip install uv --quiet
+    uv sync
+
+run: |
+    uv run download_data.py --download_dir ~/persistent/data/gaperon/untagged --csv_path data.csv --num_workers 10
