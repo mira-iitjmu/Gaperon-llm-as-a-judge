@@ -51,8 +51,7 @@ def process_file(
     text_field,
     batch_size,
     save_every,
-    language=None,
-    overwrite=False,  # ← add these
+    overwrite=False,
 ):
     # If overwriting, delete existing output so already_done() returns empty
     if overwrite and output_path.exists():
@@ -68,10 +67,6 @@ def process_file(
 
     for idx, row in enumerate(iter_jsonl(input_path)):
         if idx in done:
-            continue
-
-        # ← add this filter block
-        if language is not None and row.get("language") != language:
             continue
 
         doc = row.get(text_field, "").strip()
@@ -131,9 +126,6 @@ def main():
     parser.add_argument("--batch-size", type=int, default=config.BATCH_SIZE)
     parser.add_argument("--save-every", type=int, default=config.SAVE_EVERY)
     parser.add_argument(
-        "--language", default=None, help="Filter by language field value"
-    )
-    parser.add_argument(
         "--overwrite",
         action="store_true",
         help="Overwrite output files instead of resuming",
@@ -163,7 +155,6 @@ def main():
             args.text_field,
             args.batch_size,
             args.save_every,
-            args.language,
             args.overwrite,
         )
 
