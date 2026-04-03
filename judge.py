@@ -10,7 +10,6 @@ def load_model():
     llm = LLM(
         model=config.MODEL_ID,
         dtype="auto",
-        quantization=config.QUANTIZATION,
         trust_remote_code=True,
         gpu_memory_utilization=config.GPU_MEMORY_UTILIZATION,
         max_model_len=config.MAX_MODEL_LEN,
@@ -38,7 +37,9 @@ def build_judge_prompt(tok, document: str) -> tuple[str, bool]:
         messages,
         add_generation_prompt=True,
         tokenize=False,
+        enable_thinking=False,
     )
+    prompt += "<think></think>\n"
     return prompt, truncated
 
 
