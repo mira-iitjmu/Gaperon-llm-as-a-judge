@@ -3,7 +3,7 @@
 Stream-sample HuggingFace datasets defined in a CSV and write to sharded JSONL.
 
 Usage:
-    python sample_datasets.py --download_dir ./data --csv_path datasets.csv [--seed 42] [--shard_size 10000] [--num_workers 4]
+    python download_data.py --download_dir ./data --csv_path datasets.csv [--seed 42] [--shard_size 10000] [--num_workers 4]
 
 CSV columns: dataset_name, name, data_dir, split, num_samples, max_scan, output_dir, language
   - name     : named config / subset (e.g. "en" for allenai/c4) — passed as 2nd positional arg
