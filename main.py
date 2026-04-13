@@ -6,6 +6,7 @@ Usage:
 import argparse
 import json
 from pathlib import Path
+import random
 
 import config
 from judge import load_model, judge_batch
@@ -130,6 +131,12 @@ def main():
         action="store_true",
         help="Overwrite output files instead of resuming",
     )
+    parser.add_argument(
+        "--max-files",
+        type=int,
+        default=None,
+        help="Maximum number of input files to process (default: all)",
+    )
     args = parser.parse_args()
 
     input_dir = Path(args.input_dir)
@@ -139,6 +146,10 @@ def main():
     jsonl_files = sorted(input_dir.glob("*.jsonl"))
     if not jsonl_files:
         raise FileNotFoundError(f"No .jsonl files found in {input_dir}")
+
+    # after sorted(...)
+    if args.max_files is not None:
+        jsonl_files = random.sample(jsonl_files, min(args.max_files, len(jsonl_files)))
 
     print(f"Found {len(jsonl_files)} file(s) in {input_dir}")
     print(f"GPUs: {config.NUM_GPUS} — {config.get_parallelism_kwargs()}")

@@ -1,0 +1,15 @@
+name: gaperon-metrics
+
+workdir: .
+
+file_sync: |
+    check_metrics.py
+
+setup: |
+    pip install uv --quiet
+    uv sync
+
+run: |
+    uv run check_metrics.py /root/persistent/data/gaperon/tagged_v2/hindi/
+    uv run check_metrics.py /root/persistent/data/gaperon/tagged_v2/tamil/
+    uv run check_metrics.py /root/persistent/data/gaperon/tagged_v2/english/

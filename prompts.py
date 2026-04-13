@@ -19,15 +19,14 @@ The extract:
 {document}
 
 After examining the extract:
-- Briefly justify your ratings across all five factors in up to 100 words in english in a single lines using the format: "Explanation: <justification>"
-- Continue with individual factor ratings in english using the format [ONLY REPLY IN low, medium, high AND NOTHING ELSE]:
-Clarity: <low|medium|high>
-Coherence: <low|medium|high>
-Grammar: <low|medium|high>
-Depth: <low|medium|high>
-Usefulness: <low|medium|high>
-- Conclude with an overall quality score using the format: "Overall: <low|medium|high>"
-- Identify the main topic using the format: "Main topic: <concise classification>"\
+- Briefly justify your quality classification, up to 100 words on one line: "Explanation: <justification>"
+- Rate the following factors a score of low, medium, or high:
+"Clarity: <low|medium|high>"
+"Coherence: <low|medium|high>"
+"Grammar: <low|medium|high>"
+"Depth: <low|medium|high>"
+"Usefulness: <low|medium|high>"
+- Conclude with an overall quality score based on the above metrics using the format: "Overall: <low|medium|high>"
 
-GIVE THE ANSWER AND EXPLANATION IN FULL ENGLISH, NOT HINDI OR TAMIL
+GIVE THE ANSWER AND EXPLANATION IN FULL ENGLISH
 """

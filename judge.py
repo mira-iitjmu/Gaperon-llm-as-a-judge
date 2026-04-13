@@ -1,8 +1,14 @@
+from ast import Import
 import re
+import json
 from dataclasses import dataclass, asdict
+from enum import Enum
+from pydantic import BaseModel, ValidationError
 from vllm import LLM, SamplingParams
+from vllm.sampling_params import StructuredOutputsParams
 from transformers import AutoTokenizer
-import config, prompts
+import config
+import prompts
 
 
 def load_model():
@@ -43,7 +49,30 @@ def build_judge_prompt(tok, document: str) -> tuple[str, bool]:
     return prompt, truncated
 
 
-VALID = {"low", "medium", "high"}
+# ---------------------------------------------------------------------------
+# Pydantic schema for guided decoding
+# ---------------------------------------------------------------------------
+
+
+class Rating(str, Enum):
+    low = "low"
+    medium = "medium"
+    high = "high"
+
+
+class JudgeSchema(BaseModel):
+    explanation: str
+    clarity: Rating
+    coherence: Rating
+    grammar: Rating
+    depth: Rating
+    usefulness: Rating
+    overall: Rating
+
+
+# ---------------------------------------------------------------------------
+# Dataclass for downstream use (unchanged interface)
+# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -55,52 +84,36 @@ class JudgeResult:
     depth: str = "unknown"
     usefulness: str = "unknown"
     overall: str = "unknown"
-    main_topic: str = "unknown"
     truncated: bool = False
     answer: str = ""
 
 
-def _parse(text: str) -> dict:
-    out = {}
-
-    # single explanation line
-    m = re.search(r"^Explanation\s*:\s*(.+)", text, re.IGNORECASE | re.MULTILINE)
-    out["explanation"] = m.group(1).strip() if m else ""
-
-    # ratings
-    for key in ["clarity", "coherence", "grammar", "depth", "usefulness", "overall"]:
-        m = re.search(rf"^{key}\s*:\s*(\w+)", text, re.IGNORECASE | re.MULTILINE)
-        if m:
-            val = m.group(1).strip().lower()
-            out[key] = val if val in VALID else "unknown"
-
-    # main topic
-    m = re.search(r"^Main topic\s*:\s*(.+)", text, re.IGNORECASE | re.MULTILINE)
-    out["main_topic"] = m.group(1).strip() if m else "unknown"
-
-    return out
-
-
 def parse_output(raw: str, truncated: bool = False) -> JudgeResult:
+    # Strip any think blocks the model may have emitted before the JSON
     text = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()
-    parsed = _parse(text)
-    return JudgeResult(
-        answer=text,
-        truncated=truncated,
-        **{
-            k: parsed.get(k, "unknown" if k != "explanation" else "")
-            for k in [
-                "explanation",
-                "clarity",
-                "coherence",
-                "grammar",
-                "depth",
-                "usefulness",
-                "overall",
-                "main_topic",
-            ]
-        },
-    )
+
+    # Extract the first JSON object in the output (guided decoding should
+    # produce clean JSON, but this handles any stray prefix/suffix tokens)
+    json_match = re.search(r"\{.*\}", text, re.DOTALL)
+    if not json_match:
+        return JudgeResult(answer=text, truncated=truncated)
+
+    try:
+        parsed = JudgeSchema.model_validate_json(json_match.group())
+        return JudgeResult(
+            answer=text,
+            truncated=truncated,
+            explanation=parsed.explanation,
+            clarity=parsed.clarity.value,
+            coherence=parsed.coherence.value,
+            grammar=parsed.grammar.value,
+            depth=parsed.depth.value,
+            usefulness=parsed.usefulness.value,
+            overall=parsed.overall.value,
+        )
+    except (ValidationError, json.JSONDecodeError):
+        # Graceful fallback — return whatever we have with answer for debugging
+        return JudgeResult(answer=text, truncated=truncated)
 
 
 _SAMPLING = None
@@ -114,6 +127,9 @@ def get_sampling_params():
             temperature=config.TEMPERATURE,
             top_p=config.TOP_P,
             max_tokens=config.MAX_ANSWER_TOKENS,
+            structured_outputs=StructuredOutputsParams(  # <-- was guided_decoding=GuidedDecodingParams(...)
+                json=JudgeSchema.model_json_schema(),
+            ),
         )
     return _SAMPLING
 
